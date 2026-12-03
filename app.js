@@ -4,6 +4,7 @@ import { agrupar, CATEGORIAS, categoriaDe } from "./categorias.js";
 import { iniciarCalendario } from "./calendario.js";
 import { limpiarResumen } from "./resumen.js";
 import { MISTERIOS, misteriosDe, ORACIONES } from "./rosario.js";
+import { PREGUNTAS, CORREO, rango, tramos, responder, cuanto } from "./preguntas.js";
 
 // Datos: copia en este navegador (localStorage) y, con sesión iniciada, sincronizados en Supabase.
 const STORE = "organizador.habitos.v1";
@@ -481,6 +482,68 @@ function pintarEventos() {
   $("#eventos-wrap").classList.toggle("hidden", !eventos.length);
 }
 
+// Preguntas rápidas de Inicio: sin IA, tiran del calendario, las tareas y Gmail. Solo en memoria.
+const enlaceGmail = (u) => (typeof u === "string" && u.length <= 300 && /^https:\/\/mail\.google\.com\/[^\s"<>]*$/.test(u) ? u : "");
+const correoValido = (m) => typeof m?.asunto === "string" && typeof m.de === "string" && typeof m.extracto === "string" && !isNaN(Date.parse(m.fecha));
+const VACIO = {
+  semana: "Nada en el calendario ni en tareas.",
+  finde: "Finde libre.",
+  examenes: "Ningún examen. Los busco en eventos y tareas con «Examen», «Parcial» o «Recuperación» en el título.",
+  cuatri: "Ningún examen. Los busco en eventos y tareas con «Examen», «Parcial» o «Recuperación» en el título.",
+  entregas: "Ninguna entrega. Las busco en eventos y tareas con «Entrega» o «Deadline» en el título.",
+  viajes: "Ningún viaje en el calendario Viajes.",
+  atrasadas: "Nada atrasado.",
+};
+
+async function eventosEntre(desde, hasta) {
+  const partes = await Promise.all(tramos(desde, hasta).map(([a, b]) => google({ accion: "listar", desde: a.toISOString(), hasta: b.toISOString() })));
+  if (partes.some((x) => x.error)) return null;
+  return partes.flatMap((x) => (Array.isArray(x.data?.eventos) ? x.data.eventos.filter(eventoValido) : []));
+}
+async function correosDe(tipo) {
+  const { data, error } = await google({ accion: "correos", tipo });
+  return error || !Array.isArray(data?.correos) ? null : data.correos.filter(correoValido).slice(0, 15);
+}
+
+let preguntaActual = 0;
+async function preguntar(p) {
+  const n = ++preguntaActual, hoy = new Date(), r = rango(p.id, hoy);
+  mostrar("respuesta");
+  $("#resp-titulo").textContent = p.texto;
+  $("#resp-rango").textContent = r ? `${fechaCorta(clave(r.desde))} – ${fechaCorta(clave(sumarDias(r.hasta, -1)))}`
+    : p.id === "correos" ? "Gmail · últimos 30 días" : "Tareas sin hacer de días pasados";
+  const cuerpo = $("#resp-cuerpo");
+  if (!sesion) return cuerpo.replaceChildren(el("p", { className: "empty", textContent: "Inicia sesión para preguntar." }));
+  cuerpo.replaceChildren(el("p", { className: "empty", textContent: "Buscando…" }));
+  const [ev, mails] = await Promise.all([r ? eventosEntre(r.desde, r.hasta) : [], CORREO[p.id] ? correosDe(CORREO[p.id]) : []]);
+  if (n !== preguntaActual) return;
+  const bloques = [];
+  if (p.id !== "correos") {
+    if (ev === null) bloques.push(el("p", { className: "small muted", textContent: "No se pudo leer el calendario. Solo salen tus tareas." }));
+    const items = responder(p.id, hoy, ev ?? [], tareas);
+    const dias = [...new Set(items.map((i) => i.fecha))];
+    bloques.push(...(dias.length ? dias.map((f) => el("div", { className: "grupo" },
+      el("div", { className: "label", textContent: `${fechaCorta(f)} · ${cuanto(f, hoy)}` }),
+      el("ul", { className: "list" }, ...items.filter((i) => i.fecha === f).map((i) => el("li", { className: "evento" },
+        el("span", { className: "cuando", textContent: i.hora || "Tarea" }), el("span", { textContent: `${i.emoji} ${i.titulo}` }))))))
+      : [el("p", { className: "empty", textContent: VACIO[p.id] })]));
+  }
+  if (CORREO[p.id]) {
+    if (p.id !== "correos") bloques.push(el("div", { className: "label", textContent: "Correos relacionados (Gmail)" }));
+    bloques.push(mails === null ? el("p", { className: "small muted", textContent: "Gmail aún no está conectado: falta actualizar el Apps Script." })
+      : !mails.length ? el("p", { className: "empty", textContent: "Ningún correo." })
+      : el("ul", { className: "list" }, ...mails.map((m) => {
+        const enlace = enlaceGmail(m.enlace);
+        return el("li", { className: "correo" },
+          el("div", { className: "correo-cab" }, el("strong", { textContent: m.asunto || "(sin asunto)" }),
+            el("small", { textContent: `${fechaCorta(clave(new Date(m.fecha)))} · ${m.de}` })),
+          el("p", { textContent: m.extracto }),
+          enlace ? el("a", { className: "abrir", href: enlace, target: "_blank", rel: "noopener noreferrer", textContent: "Abrir en Gmail" }) : "");
+      })));
+  }
+  cuerpo.replaceChildren(...bloques);
+}
+
 const fechaCorta = (k) => desdeClave(k).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
 
 function filaTarea(t, etiqueta) {
@@ -528,13 +591,13 @@ function pintar() {
 function mostrar(vista) {
   for (const v of document.querySelectorAll(".view")) v.classList.toggle("hidden", v.id !== `view-${vista}`);
   for (const b of document.querySelectorAll("[data-view]")) {
-    if (b.dataset.view === ({ todos: "habitos", hora: "espiritualidad" }[vista] ?? vista)) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    if (b.dataset.view === ({ todos: "habitos", hora: "espiritualidad", respuesta: "inicio" }[vista] ?? vista)) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   }
   document.documentElement.classList.toggle("cal-abierto", vista === "calendario");
   animarVista(document.getElementById(`view-${vista}`));
   if (vista === "calendario") calendario.mostrar();
   if (vista === "habitos") requestAnimationFrame(ajustarHabitos);
-  if (vista === "correos" || vista === "espiritualidad" || vista === "hora") scrollTo(0, 0);
+  if (vista === "correos" || vista === "respuesta" || vista === "espiritualidad" || vista === "hora") scrollTo(0, 0);
   if (vista === "espiritualidad") pintarRosario();
 }
 const animarVista = (v) => {
@@ -612,6 +675,11 @@ document.addEventListener("DOMContentLoaded", () => {
     anadirTarea: (t) => { tareas.push(t); guardarTarea(t); },
     alCambiarEventos: () => { if (sesion) traerEventos(); },
   });
+  $("#preguntas-botones").replaceChildren(...PREGUNTAS.map((p) => {
+    const b = el("button", { type: "button", className: "pildora", textContent: `${p.emoji} ${p.corto}`, title: p.texto });
+    b.addEventListener("click", () => preguntar(p));
+    return b;
+  }));
   $("#nueva-tarea").addEventListener("click", () => calendario.abrirHoja({ tipo: "tarea", fecha: clave(new Date()) }));
   // Al volver a la app: repinta con la fecha nueva y trae los cambios del otro dispositivo.
   document.addEventListener("visibilitychange", () => {

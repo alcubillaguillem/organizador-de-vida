@@ -1,4 +1,4 @@
-// Organizador de vida: puente con tu Google Calendar.
+// Organizador de vida: puente con tu Google Calendar y tu Gmail (solo lectura de búsquedas fijas).
 // Se pega en script.google.com y se publica como "Aplicación web" (ejecutar como: yo; acceso: cualquier usuario).
 // Solo responde si la petición trae la CLAVE secreta, que vive en las propiedades del script y en Supabase.
 
@@ -7,6 +7,11 @@ function crearClave() {
   const clave = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
   PropertiesService.getScriptProperties().setProperty("CLAVE", clave);
   console.log("GOOGLE_SCRIPT_CLAVE = " + clave);
+}
+
+/** Ejecuta esta función una vez (botón ▶) para dar permiso de lectura de Gmail. */
+function autorizarGmail() {
+  console.log("Correos sin leer en la bandeja: " + GmailApp.getInboxUnreadCount());
 }
 
 function doPost(e) {
@@ -54,7 +59,29 @@ function fijarHora(ev, p) {
   else ev.setTime(new Date(p.inicio), new Date(p.fin));
 }
 
+// Búsquedas de Gmail permitidas. La app solo elige el tipo: nunca manda una búsqueda libre.
+const BUSQUEDAS = {
+  importantes: "is:unread is:important newer_than:30d",
+  examenes: "newer_than:60d (examen OR exámenes OR exam OR parcial OR recuperación)",
+  entregas: "newer_than:30d (entrega OR deadline OR \"fecha límite\")",
+};
+
+function correo(t) {
+  const m = t.getMessages().pop();
+  return {
+    de: m.getFrom().replace(/<[^>]*>/, "").replace(/"/g, "").trim().slice(0, 80),
+    asunto: t.getFirstMessageSubject().slice(0, 140),
+    fecha: m.getDate().toISOString(),
+    extracto: m.getPlainBody().replace(/\s+/g, " ").trim().slice(0, 200),
+    enlace: t.getPermalink(),
+  };
+}
+
 const ACCIONES = {
+  correos: (p) => {
+    if (!BUSQUEDAS.hasOwnProperty(p.tipo)) throw new Error("tipo no válido");
+    return { correos: GmailApp.search(BUSQUEDAS[p.tipo], 0, 15).map(correo) };
+  },
   calendarios: () => ({ calendarios: CalendarApp.getAllOwnedCalendars().map((c) => ({ id: c.getId(), nombre: c.getName() })) }),
   listar: (p) => {
     const a = new Date(p.desde), b = new Date(p.hasta);

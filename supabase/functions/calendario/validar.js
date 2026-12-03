@@ -23,6 +23,8 @@ export function validar(p) {
   switch (p.accion) {
     case "calendarios":
       return { accion: p.accion };
+    case "correos":
+      return ["importantes", "examenes", "entregas"].includes(p.tipo) ? { accion: p.accion, tipo: p.tipo } : null;
     case "listar": {
       if (!esInstante(p.desde) || !esInstante(p.hasta)) return null;
       const n = (Date.parse(p.hasta) - Date.parse(p.desde)) / DIA;

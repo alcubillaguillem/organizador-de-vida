@@ -29,3 +29,9 @@ test("editar y borrar necesitan id y fecha original", () => {
   assert.equal(validar({ accion: "otra" }), null);
   assert.equal(validar(null), null);
 });
+
+test("correos: solo tipos fijos, sin búsqueda libre", () => {
+  assert.deepEqual(validar({ accion: "correos", tipo: "examenes", q: "from:x" }), { accion: "correos", tipo: "examenes" });
+  assert.equal(validar({ accion: "correos", tipo: "in:anywhere" }), null);
+  assert.equal(validar({ accion: "correos" }), null);
+});
