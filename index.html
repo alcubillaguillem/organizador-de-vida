@@ -68,6 +68,10 @@
           <div id="hoy-habitos" class="kpi-num">—</div>
           <div id="hoy-semanales" class="small muted"></div>
         </section>
+        <section class="card" id="preguntas">
+          <h2>Pregúntame</h2>
+          <div id="preguntas-botones" class="preguntas"></div>
+        </section>
         <section class="card" id="resumen">
           <div class="card-head"><h2>Resumen de la mañana</h2><span id="resumen-hora" class="small muted"></span></div>
           <button type="button" id="activar-avisos" class="pildora acento hidden">🔔 Avisarme cuando esté listo</button>
@@ -81,6 +85,11 @@
       <section id="view-correos" class="view narrow hidden" aria-label="Correos">
         <header class="view-head"><div><button type="button" class="link volver" data-view="inicio">‹ Inicio</button><h1 class="title">Correos</h1><div class="small muted">Gmail y Outlook desde el último resumen</div></div></header>
         <section class="card"><ul id="correos-lista" class="list"></ul></section>
+      </section>
+
+      <section id="view-respuesta" class="view narrow hidden" aria-label="Respuesta">
+        <header class="view-head"><div><button type="button" class="link volver" data-view="inicio">‹ Inicio</button><h1 id="resp-titulo" class="title"></h1><div id="resp-rango" class="small muted"></div></div></header>
+        <section class="card"><div id="resp-cuerpo" aria-live="polite"></div></section>
       </section>
 
       <section id="view-espiritualidad" class="view hidden" aria-label="Espiritualidad" data-modo="evangelio">

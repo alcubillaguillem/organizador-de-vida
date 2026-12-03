@@ -578,3 +578,9 @@ html.cal-abierto, html.cal-abierto body { overflow: hidden; overscroll-behavior:
 .rachas[data-d="2"] .r-pie { display: none; }
 /* Pestaña «Todos los hábitos»: en columnas */
 .hab-lista.todos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 8px; }
+
+/* Preguntas rápidas */
+.preguntas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.preguntas .pildora { font-weight: 500; font-size: 13px; text-align: left; padding: 10px 8px; border-radius: 14px; letter-spacing: -.1px; }
+#resp-cuerpo > .grupo:first-child .label { margin-top: 0; }
+.correo .abrir { display: inline-block; margin-top: 6px; font-size: 14px; color: var(--accent); }
